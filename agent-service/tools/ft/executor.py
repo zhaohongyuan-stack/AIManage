@@ -11,18 +11,32 @@ from core.response import AgentResponse
 from core.tool_registry import ToolDefinition, get_tool_registry
 from tools.ft.base import BaseFTHandler
 from tools.ft.department_tree import DepartmentTreeFTHandler
+from tools.ft.inbound_detail import InboundDetailFTHandler
+from tools.ft.inbound_list import InboundListFTHandler
 from tools.ft.inventory_list import InventoryListFTHandler
+from tools.ft.inventory_record import InventoryRecordFTHandler
+from tools.ft.inventory_warning import InventoryWarningFTHandler
 from tools.ft.product_list import ProductListFTHandler
 from tools.ft.purchase_detail import PurchaseDetailFTHandler
 from tools.ft.purchase_list import PurchaseListFTHandler
+from tools.ft.receive_detail import ReceiveDetailFTHandler
+from tools.ft.receive_list import ReceiveListFTHandler
+from tools.ft.supplier_list import SupplierListFTHandler
 
 # 已实现的 FT 处理器
 _FT_HANDLERS: dict[str, BaseFTHandler] = {
     InventoryListFTHandler.tool_id: InventoryListFTHandler(),
+    InventoryWarningFTHandler.tool_id: InventoryWarningFTHandler(),
+    InventoryRecordFTHandler.tool_id: InventoryRecordFTHandler(),
     DepartmentTreeFTHandler.tool_id: DepartmentTreeFTHandler(),
     ProductListFTHandler.tool_id: ProductListFTHandler(),
     PurchaseListFTHandler.tool_id: PurchaseListFTHandler(),
     PurchaseDetailFTHandler.tool_id: PurchaseDetailFTHandler(),
+    InboundListFTHandler.tool_id: InboundListFTHandler(),
+    InboundDetailFTHandler.tool_id: InboundDetailFTHandler(),
+    ReceiveListFTHandler.tool_id: ReceiveListFTHandler(),
+    ReceiveDetailFTHandler.tool_id: ReceiveDetailFTHandler(),
+    SupplierListFTHandler.tool_id: SupplierListFTHandler(),
 }
 
 
