@@ -1,0 +1,188 @@
+# Function Tools 注册表（Phase 1 从此加载，不硬编码）
+# api.path 相对于 fr_manage.base_url
+
+tools:
+  - tool_id: ft_query_inventory_list
+    type: function_tool
+    name: 查询库存列表
+    short_description: 按商品名或分类查库存
+    full_definition:
+      description: 查询当前库存列表，可按商品名称模糊搜索或按分类筛选
+      parameters:
+        pageNum: { type: integer, default: 1 }
+        pageSize: { type: integer, default: 10 }
+        productName: { type: string }
+        category: { type: string, enum: ["客房用品", "食材", "工程物资", "办公用品", "清洁用品", "其他"] }
+      api: { method: GET, path: "/inventory/list" }
+    execution: { timeout_seconds: 15, retry_count: 1 }
+
+  - tool_id: ft_query_inventory_warning
+    type: function_tool
+    name: 查询库存预警
+    short_description: 查低于预警阈值的商品
+    full_definition:
+      description: 查询库存低于预警阈值的商品及建议采购量
+      parameters:
+        pageNum: { type: integer, default: 1 }
+        pageSize: { type: integer, default: 10 }
+      api: { method: GET, path: "/inventory/warning" }
+    execution: { timeout_seconds: 15, retry_count: 1 }
+
+  - tool_id: ft_query_inventory_record
+    type: function_tool
+    name: 查询库存流水
+    short_description: 查库存变动流水
+    full_definition:
+      description: 按商品、变动类型、时间区间分页查询库存流水
+      parameters:
+        pageNum: { type: integer, default: 1 }
+        pageSize: { type: integer, default: 10 }
+        productId: { type: integer }
+        changeType: { type: integer, description: "1入库/2出库/3直拨/4期初/5盘点" }
+        startTime: { type: string, format: date-time }
+        endTime: { type: string, format: date-time }
+      api: { method: GET, path: "/inventory/record" }
+    execution: { timeout_seconds: 15, retry_count: 1 }
+
+  - tool_id: ft_query_purchase_list
+    type: function_tool
+    name: 查询采购单列表
+    short_description: 查采购单列表
+    full_definition:
+      description: 分页查询采购单，支持按状态、单号筛选
+      parameters:
+        pageNum: { type: integer, default: 1 }
+        pageSize: { type: integer, default: 10 }
+        operatorUserId: { type: integer, required: true, inject: operator_user_id }
+        status: { type: integer }
+        purchaseNo: { type: string }
+      api: { method: GET, path: "/purchase/list" }
+    execution: { timeout_seconds: 15, retry_count: 1 }
+
+  - tool_id: ft_query_purchase_detail
+    type: function_tool
+    name: 查询采购单明细
+    short_description: 查采购单详情
+    full_definition:
+      description: 根据采购单 ID 查询明细
+      parameters:
+        purchaseId: { type: integer, required: true }
+      api: { method: GET, path: "/purchase/detail" }
+    execution: { timeout_seconds: 15, retry_count: 1 }
+
+  - tool_id: ft_query_inbound_list
+    type: function_tool
+    name: 查询入库单列表
+    short_description: 查入库单列表
+    full_definition:
+      description: 分页查询入库单
+      parameters:
+        pageNum: { type: integer, default: 1 }
+        pageSize: { type: integer, default: 10 }
+        inboundType: { type: integer }
+        status: { type: integer }
+        purchaseNo: { type: string }
+      api: { method: GET, path: "/inbound/list" }
+    execution: { timeout_seconds: 15, retry_count: 1 }
+
+  - tool_id: ft_query_inbound_detail
+    type: function_tool
+    name: 查询入库单明细
+    short_description: 查入库单详情
+    full_definition:
+      description: 根据入库单 ID 查询明细
+      parameters:
+        inboundId: { type: integer, required: true }
+      api: { method: GET, path: "/inbound/detail" }
+    execution: { timeout_seconds: 15, retry_count: 1 }
+
+  - tool_id: ft_query_receive_list
+    type: function_tool
+    name: 查询领用单列表
+    short_description: 查领用单列表
+    full_definition:
+      description: 分页查询领用单，支持部门、状态、时间筛选
+      parameters:
+        pageNum: { type: integer, default: 1 }
+        pageSize: { type: integer, default: 10 }
+        status: { type: integer }
+        deptId: { type: integer }
+        applyUserId: { type: integer }
+        startTime: { type: string, format: date-time }
+        endTime: { type: string, format: date-time }
+      api: { method: GET, path: "/receive/list" }
+    execution: { timeout_seconds: 15, retry_count: 1 }
+
+  - tool_id: ft_query_receive_detail
+    type: function_tool
+    name: 查询领用单明细
+    short_description: 查领用单详情
+    full_definition:
+      description: 根据领用单 ID 查询明细
+      parameters:
+        receiveId: { type: integer, required: true }
+      api: { method: GET, path: "/receive/detail" }
+    execution: { timeout_seconds: 15, retry_count: 1 }
+
+  - tool_id: ft_query_product
+    type: function_tool
+    name: 查询商品信息
+    short_description: 查商品列表
+    full_definition:
+      description: 分页查询商品主数据
+      parameters:
+        pageNum: { type: integer, default: 1 }
+        pageSize: { type: integer, default: 10 }
+        productName: { type: string }
+        category: { type: string }
+      api: { method: GET, path: "/product/list" }
+    execution: { timeout_seconds: 15, retry_count: 1 }
+
+  - tool_id: ft_query_supplier
+    type: function_tool
+    name: 查询供应商信息
+    short_description: 查供应商列表
+    full_definition:
+      description: 分页查询供应商
+      parameters:
+        pageNum: { type: integer, default: 1 }
+        pageSize: { type: integer, default: 10 }
+        supplierName: { type: string }
+      api: { method: GET, path: "/supplier/list" }
+    execution: { timeout_seconds: 15, retry_count: 1 }
+
+  - tool_id: ft_query_department
+    type: function_tool
+    name: 查询部门信息
+    short_description: 查部门树
+    full_definition:
+      description: 返回树形部门列表
+      parameters: {}
+      api: { method: GET, path: "/department/tree" }
+    execution: { timeout_seconds: 15, retry_count: 1 }
+
+skills:
+  - skill_id: skill_dept_consumption
+    type: skill
+    name: 部门消耗排行
+    short_description: 统计某部门消耗排行
+    status: placeholder
+    note: 业务聚合逻辑待指导书
+
+  - skill_id: skill_inventory_health
+    type: skill
+    name: 库存健康分析
+    short_description: 分析库存预警与积压
+    status: placeholder
+
+  - skill_id: skill_supplier_compare
+    type: skill
+    name: 供应商对比
+    short_description: 对比各供应商供货情况
+    status: placeholder
+
+  - skill_id: skill_monthly_summary
+    type: skill
+    name: 月度出入库汇总
+    short_description: 按月汇总出入库
+    status: placeholder

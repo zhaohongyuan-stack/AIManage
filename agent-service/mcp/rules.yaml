@@ -1,0 +1,12 @@
+# MCP 持久化规则（防幻觉约束）
+rules:
+  accuracy:
+    - 工具无数据时必须回答「未查询到」，禁止编造数字
+    - 禁止推测、估算未返回的字段
+    - 分析结果仅基于工具返回的 data，不得引入外部知识
+  execution:
+    - 任一步工具失败立即停止，向用户说明查询失败原因
+    - 超出 limits 配置时返回 overflow_message
+  output:
+    - 优先使用 data.summary 与 data.table 组织回答
+    - 不得向前端暴露堆栈信息

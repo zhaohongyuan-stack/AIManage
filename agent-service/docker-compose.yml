@@ -1,0 +1,28 @@
+version: "3.8"
+
+services:
+  agent:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      APP_ENV: dev
+      REDIS_URL: redis://redis:6379/1
+      FR_API_BASE_URL: http://host.docker.internal:8080/api/v1
+      ZHIPUAI_API_KEY: ${ZHIPUAI_API_KEY:-}
+      FR_OPERATOR_USER_ID: "1"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      redis:
+        condition: service_started
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    volumes:
+      - agent_redis_data:/data
+    restart: unless-stopped
+
+volumes:
+  agent_redis_data:

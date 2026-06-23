@@ -1,0 +1,7 @@
+# 生产环境覆盖（APP_ENV=prod）
+app:
+  debug: false
+
+logging:
+  level: INFO
+  json_format: true

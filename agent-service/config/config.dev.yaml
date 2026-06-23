@@ -1,0 +1,7 @@
+# 开发环境覆盖（APP_ENV=dev）
+app:
+  debug: true
+
+logging:
+  level: DEBUG
+  json_format: false

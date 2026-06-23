@@ -1,0 +1,45 @@
+# agent-service 默认配置（所有环境共享）
+app:
+  name: agent-service
+  version: "0.1.0"
+  host: "0.0.0.0"
+  port: 8000
+  debug: false
+
+fr_manage:
+  base_url: "http://host.docker.internal:8080/api/v1"
+  timeout: 15
+  retry_count: 1
+  operator_user_id: 1
+
+mcp:
+  storage: redis
+  redis_url: "redis://redis:6379/1"
+  session_ttl: 3600
+
+model:
+  provider: zhipu
+  api_base: "https://open.bigmodel.cn/api/paas/v4"
+  api_key: "${ZHIPUAI_API_KEY}"
+  query:
+    model: glm-4.5-air
+    max_tokens: 1024
+  analysis:
+    model: glm-4.7
+    max_tokens: 4096
+
+limits:
+  max_time_range_days: 365
+  max_page_size: 100
+  max_auto_pagination_pages: 10
+  max_auto_pagination_rows: 1000
+  max_detail_traversal: 50
+  overflow_message: "数据量过大，请缩小查询范围"
+
+logging:
+  level: INFO
+  json_format: true
+
+mock:
+  enabled: false
+  data_dir: tests/mock_data
