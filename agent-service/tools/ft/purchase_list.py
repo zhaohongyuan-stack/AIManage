@@ -1,8 +1,7 @@
 """
 ft_query_purchase_list：查询采购单列表。
 
-展示列（已确认）：采购单号、状态（中文 statusName）、申请部门、供应商、创建时间。
-注：FrManage PurchaseListItemVO 无 createTime，创建时间列取自 applyTime（申请时间）。
+展示列（已确认）：采购单号、状态（中文 statusName）、申请部门、供应商、申请时间。
 """
 
 from __future__ import annotations
@@ -14,7 +13,7 @@ from core.fr_transform import empty_page_summary, fr_result_to_agent
 from core.response import AgentResponse, TableData
 from tools.ft.base import BaseFTHandler
 
-PURCHASE_LIST_HEADERS = ["采购单号", "状态", "申请部门", "供应商", "创建时间"]
+PURCHASE_LIST_HEADERS = ["采购单号", "状态", "申请部门", "供应商", "申请时间"]
 
 PURCHASE_LIST_FIELDS = [
     "purchaseNo",

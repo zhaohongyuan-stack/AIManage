@@ -13,6 +13,7 @@ from tools.ft.base import BaseFTHandler
 from tools.ft.department_tree import DepartmentTreeFTHandler
 from tools.ft.inventory_list import InventoryListFTHandler
 from tools.ft.product_list import ProductListFTHandler
+from tools.ft.purchase_detail import PurchaseDetailFTHandler
 from tools.ft.purchase_list import PurchaseListFTHandler
 
 # 已实现的 FT 处理器
@@ -21,6 +22,7 @@ _FT_HANDLERS: dict[str, BaseFTHandler] = {
     DepartmentTreeFTHandler.tool_id: DepartmentTreeFTHandler(),
     ProductListFTHandler.tool_id: ProductListFTHandler(),
     PurchaseListFTHandler.tool_id: PurchaseListFTHandler(),
+    PurchaseDetailFTHandler.tool_id: PurchaseDetailFTHandler(),
 }
 
 

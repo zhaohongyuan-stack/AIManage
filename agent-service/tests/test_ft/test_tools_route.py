@@ -98,7 +98,7 @@ async def test_invoke_product_list_ft(client):
 
 @pytest.mark.asyncio
 async def test_invoke_unimplemented_ft(client):
-    resp = await client.get("/api/tools/ft_query_purchase_detail")
+    resp = await client.get("/api/tools/ft_query_inbound_list")
     assert resp.status_code == 200
     body = resp.json()
     assert body["code"] == 501
@@ -134,3 +134,36 @@ async def test_invoke_purchase_list_ft(client):
     body = resp.json()
     assert body["code"] == 0
     assert body["data"]["table"]["rows"][0][1] == "已通过"
+
+
+@pytest.mark.asyncio
+async def test_invoke_purchase_detail_ft(client):
+    mock_response = {
+        "code": 200,
+        "message": "操作成功",
+        "data": {
+            "purchaseNo": "CG-20260617-001",
+            "items": [
+                {
+                    "productName": "一次性牙具套装",
+                    "quantity": 10,
+                    "unitPrice": 2.2,
+                    "amount": 22.0,
+                }
+            ],
+        },
+    }
+    with patch("tools.ft.base.FrManageClient") as mock_cls:
+        instance = mock_cls.return_value
+        instance.get = AsyncMock(return_value=mock_response)
+
+        resp = await client.get(
+            "/api/tools/ft_query_purchase_detail",
+            params={"purchaseId": 101},
+        )
+
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["code"] == 0
+    assert body["data"]["table"]["rows"][0][0] == "CG-20260617-001"
+    assert body["data"]["table"]["rows"][0][1] == "一次性牙具套装"
