@@ -12,11 +12,15 @@ from core.tool_registry import ToolDefinition, get_tool_registry
 from tools.ft.base import BaseFTHandler
 from tools.ft.department_tree import DepartmentTreeFTHandler
 from tools.ft.inventory_list import InventoryListFTHandler
+from tools.ft.product_list import ProductListFTHandler
+from tools.ft.purchase_list import PurchaseListFTHandler
 
 # 已实现的 FT 处理器
 _FT_HANDLERS: dict[str, BaseFTHandler] = {
     InventoryListFTHandler.tool_id: InventoryListFTHandler(),
     DepartmentTreeFTHandler.tool_id: DepartmentTreeFTHandler(),
+    ProductListFTHandler.tool_id: ProductListFTHandler(),
+    PurchaseListFTHandler.tool_id: PurchaseListFTHandler(),
 }
 
 
