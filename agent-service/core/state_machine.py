@@ -13,6 +13,7 @@ from typing import Any
 from core.ft_errors import friendly_chat_failure_message
 from core.intent_mapping import get_intent_mapping
 from core.intent_recognizer import IntentRecognizer, IntentResult
+from core.mcp_dialogue import build_turn_summary
 from core.response import AgentData, AgentResponse, TableData
 from tools.ft.executor import execute_ft
 from tools.ft.mcp_hook import append_ft_result_to_mcp
@@ -40,9 +41,49 @@ class StateMachineEngine:
     def __init__(self, recognizer: IntentRecognizer | None = None) -> None:
         self._recognizer = recognizer or IntentRecognizer()
 
-    async def recognize_intent(self, user_input: str) -> IntentResult:
-        """识别意图。"""
-        return await self._recognizer.recognize(user_input)
+    async def recognize_intent(
+        self,
+        user_input: str,
+        *,
+        session_id: str | None = None,
+        mcp=None,
+    ) -> IntentResult:
+        """识别意图（可选 MCP 会话上下文）。"""
+        return await self._recognizer.recognize(
+            user_input,
+            session_id=session_id,
+            mcp=mcp,
+        )
+
+    async def _record_dialogue_turn(
+        self,
+        mcp,
+        session_id: str | None,
+        user_input: str,
+        intent: IntentResult,
+        response: AgentResponse,
+    ) -> None:
+        """
+        将本轮对话摘要写入 MCP（非全量 table/raw）。
+
+        @param mcp MCP 管理器
+        @param session_id 会话 ID
+        @param user_input 用户原话
+        @param intent 识别结果
+        @param response 最终响应
+        """
+        if mcp is None or not session_id:
+            return
+        await mcp.append_dialogue_turn(
+            session_id,
+            {
+                "user": user_input,
+                "intent": intent.intent,
+                "confidence": intent.confidence,
+                "summary": build_turn_summary(response, intent),
+                "ok": response.code == 0,
+            },
+        )
 
     def build_task_list(self, intent: IntentResult) -> list[TaskItem]:
         """
@@ -185,18 +226,24 @@ class StateMachineEngine:
         @param mcp MCPContextManager 实例
         @param trace_id 请求追踪 ID
         """
-        intent = await self.recognize_intent(user_input)
+        intent = await self.recognize_intent(
+            user_input,
+            session_id=session_id,
+            mcp=mcp,
+        )
 
         if intent.intent == "unknown":
-            return AgentResponse(
+            response = AgentResponse(
                 code=40001,
                 msg="未能识别查询意图，请换一种说法或直接使用 /api/tools/{ft_id}",
                 data=AgentData(raw={"session_id": session_id}) if session_id else None,
             )
+            await self._record_dialogue_turn(mcp, session_id, user_input, intent, response)
+            return response
 
         cfg = get_intent_mapping().get(intent.intent, {})
         if cfg.get("type") == "skill":
-            return await self._run_skill(
+            response = await self._run_skill(
                 intent,
                 cfg,
                 session_id=session_id,
@@ -204,6 +251,8 @@ class StateMachineEngine:
                 trace_id=trace_id,
                 user_input=user_input,
             )
+            await self._record_dialogue_turn(mcp, session_id, user_input, intent, response)
+            return response
 
         tasks = self.build_task_list(intent)
         if not tasks:
@@ -253,11 +302,13 @@ class StateMachineEngine:
                 }
                 if session_id:
                     raw["session_id"] = session_id
-                return AgentResponse(
+                response = AgentResponse(
                     code=result.code,
                     msg=friendly_msg,
                     data=AgentData(summary=friendly_msg, raw=raw),
                 )
+                await self._record_dialogue_turn(mcp, session_id, user_input, intent, response)
+                return response
 
             last_response = result
 
@@ -286,17 +337,21 @@ class StateMachineEngine:
                 intent.intent, validation["reason"],
             )
             raw_out["validation"] = validation
-            return AgentResponse(
+            response = AgentResponse(
                 code=50003,
                 msg=validation["message"],
                 data=AgentData(raw=raw_out),
             )
+            await self._record_dialogue_turn(mcp, session_id, user_input, intent, response)
+            return response
 
-        return AgentResponse.success(
+        response = AgentResponse.success(
             summary=data.summary,
             table=data.table if isinstance(data.table, TableData) else TableData(),
             raw=raw_out,
         )
+        await self._record_dialogue_turn(mcp, session_id, user_input, intent, response)
+        return response
 
     def _validate_output(self, intent: IntentResult, response: AgentResponse) -> dict:
         """

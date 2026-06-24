@@ -6,6 +6,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from core.fr_errors import format_fr_manage_failure
 from core.response import AgentData, AgentResponse, TableData, fr_manage_success
 
 
@@ -25,9 +26,8 @@ def fr_result_to_agent(
     @param success_msg agent msg 字段
     """
     if not fr_manage_success(result):
-        fr_code = result.get("code", 1)
-        message = result.get("message") or "查询失败"
-        return AgentResponse.failure(msg=message, code=int(fr_code) if fr_code else 1)
+        code, message = format_fr_manage_failure(result)
+        return AgentResponse.failure(msg=message, code=code)
 
     return AgentResponse.success(
         summary=summary,

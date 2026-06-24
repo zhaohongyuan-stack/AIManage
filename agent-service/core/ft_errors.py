@@ -6,6 +6,7 @@ FT / Chat 失败时的用户友好提示。
 
 from __future__ import annotations
 
+from core.fr_errors import classify_fr_manage_code, hint_for_fr_manage_code
 from core.response import AgentResponse
 from core.tool_registry import get_tool_registry
 
@@ -19,6 +20,10 @@ _ERROR_HINTS: dict[int, str] = {
     50000: "服务内部异常，请查看 agent 日志或联系维护人员",
     50001: "无法连接 FrManage，请确认后端已在 :8080 启动且 /health 中 fr_manage 为 ok",
     50002: "执行完成但未返回数据，请重试或查看 MCP 上下文中的错误步骤",
+    50003: "FrManage 返回非 JSON 或空错误体，请查后端 HTTP 状态与日志",
+    50301: hint_for_fr_manage_code(50301),
+    50302: hint_for_fr_manage_code(50302),
+    40301: hint_for_fr_manage_code(40301),
 }
 
 
@@ -46,12 +51,26 @@ def friendly_ft_failure_message(tool_id: str, response: AgentResponse) -> str:
     name = tool_display_name(tool_id)
     code = response.code
     backend_msg = (response.msg or "").strip()
-    hint = _ERROR_HINTS.get(code, "请检查查询条件或稍后重试")
+    hint = _ERROR_HINTS.get(code) or (
+        hint_for_fr_manage_code(code) if code >= 40301 else "请检查查询条件或稍后重试"
+    )
 
     if code == 504:
         return f"「{name}」查询超时。{hint}"
     if code == 50001:
         return f"「{name}」无法访问进销存后端。{hint}"
+    if code == 50003:
+        return f"「{name}」FrManage HTTP 响应异常。{hint}"
+    if code == 50302:
+        category = classify_fr_manage_code(code).category
+        return f"「{name}」{category}：{backend_msg or '数据库操作失败'}。{hint}"
+    if code == 50301:
+        category = classify_fr_manage_code(code).category
+        return f"「{name}」{category}：{backend_msg or 'Redis 不可用'}。{hint}"
+    if 40301 <= code < 50400 or (41000 <= code < 43000):
+        category = classify_fr_manage_code(code).category
+        detail = backend_msg or f"FrManage code={code}"
+        return f"「{name}」{category}：{detail}。{hint}"
     if backend_msg and backend_msg not in ("成功", "查询失败"):
         return f"「{name}」查询未成功：{backend_msg}。{hint}"
     return f"「{name}」查询未成功（错误码 {code}）。{hint}"

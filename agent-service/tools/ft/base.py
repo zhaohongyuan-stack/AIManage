@@ -78,9 +78,37 @@ class BaseFTHandler(ABC):
         except httpx.TimeoutException:
             log_event(logger, "tool_execution_failed", trace_id=trace, tool_id=self.tool_id, reason="timeout")
             return AgentResponse.failure(msg="查询超时，请稍后重试", code=504)
+        except httpx.ConnectError as exc:
+            log_event(
+                logger,
+                "tool_execution_failed",
+                trace_id=trace,
+                tool_id=self.tool_id,
+                reason=f"connect:{exc}",
+            )
+            return AgentResponse.failure(
+                msg="[网络连接失败] 无法连接 FrManage（连接被拒绝或主机不可达，非数据库/业务错误）",
+                code=50001,
+            )
+        except httpx.HTTPStatusError as exc:
+            status = exc.response.status_code
+            log_event(
+                logger,
+                "tool_execution_failed",
+                trace_id=trace,
+                tool_id=self.tool_id,
+                reason=f"http_status:{status}",
+            )
+            return AgentResponse.failure(
+                msg=f"[HTTP 异常] FrManage 返回 HTTP {status}，且无 JSON 业务错误体，请查后端日志",
+                code=50003,
+            )
         except httpx.HTTPError as exc:
             log_event(logger, "tool_execution_failed", trace_id=trace, tool_id=self.tool_id, reason=str(exc))
-            return AgentResponse.failure(msg="查询失败，FrManage 服务不可用", code=50001)
+            return AgentResponse.failure(
+                msg=f"[网络异常] FrManage 请求失败：{exc}",
+                code=50001,
+            )
 
         response = self.build_response(fr_result, query)
         log_event(

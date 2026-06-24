@@ -15,7 +15,14 @@ class MockRecognizer(IntentRecognizer):
     def __init__(self, result: IntentResult) -> None:
         self._result = result
 
-    async def recognize(self, user_input: str) -> IntentResult:
+    async def recognize(
+        self,
+        user_input: str,
+        *,
+        session_id: str | None = None,
+        mcp=None,
+    ) -> IntentResult:
+        _ = user_input, session_id, mcp
         return self._result
 
 
@@ -56,6 +63,7 @@ async def test_run_skill_inventory_health():
     mcp = MagicMock()
     mcp.session_exists = AsyncMock(return_value=True)
     mcp.append_result = AsyncMock()
+    mcp.append_dialogue_turn = AsyncMock()
     skill_mock = MagicMock()
     skill_mock.execute = AsyncMock(return_value=mock_skill_response)
 
@@ -86,7 +94,8 @@ async def test_run_executes_ft_and_returns():
 
     with patch("core.state_machine.execute_ft", new_callable=AsyncMock) as mock_exec:
         mock_exec.return_value = mock_response
-        resp = await engine.run("查商品列表", session_id="sess_1", mcp=None)
+        with patch.object(engine, "_record_dialogue_turn", new_callable=AsyncMock):
+            resp = await engine.run("查商品列表", session_id="sess_1", mcp=None)
 
     assert resp.code == 0
     assert resp.data.summary == "共 0 条商品"
@@ -112,7 +121,8 @@ async def test_run_ft_failure_writes_mcp_and_friendly_msg():
 
     with patch("core.state_machine.execute_ft", new_callable=AsyncMock) as mock_exec:
         mock_exec.return_value = fail_response
-        resp = await engine.run("查商品", session_id="sess_fail", mcp=mcp)
+        with patch.object(engine, "_record_dialogue_turn", new_callable=AsyncMock):
+            resp = await engine.run("查商品", session_id="sess_fail", mcp=mcp)
 
     assert resp.code == 504
     assert "商品" in resp.msg

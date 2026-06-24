@@ -20,7 +20,16 @@ def test_fr_result_failure():
     result = {"code": 40001, "message": "参数错误", "data": None}
     resp = fr_result_to_agent(result)
     assert resp.code == 40001
-    assert resp.msg == "参数错误"
+    assert "[后端业务错误]" in resp.msg or "[业务" in resp.msg
+    assert "参数错误" in resp.msg
+
+
+def test_fr_result_database_failure():
+    result = {"code": 50302, "message": "数据库操作失败", "data": None}
+    resp = fr_result_to_agent(result)
+    assert resp.code == 50302
+    assert "[数据库错误]" in resp.msg
+    assert "50302" in resp.msg
 
 
 def test_empty_page_summary():

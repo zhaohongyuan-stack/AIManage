@@ -54,8 +54,22 @@ class FrManageClient:
 
         async with httpx.AsyncClient(timeout=float(self._timeout)) as client:
             response = await client.get(url, params=query)
-            response.raise_for_status()
-            data = response.json()
+            try:
+                data = response.json()
+            except Exception:
+                data = {}
+
+            if response.status_code >= 400:
+                logger.warning(
+                    "FrManage GET %s HTTP %s body=%s",
+                    path,
+                    response.status_code,
+                    data,
+                )
+                if isinstance(data, dict) and data.get("code") is not None:
+                    return data
+                response.raise_for_status()
+
             logger.debug("FrManage GET %s params=%s code=%s", path, query, data.get("code"))
             return data
 

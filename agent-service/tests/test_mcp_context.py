@@ -38,6 +38,18 @@ def mcp_manager():
 
 
 @pytest.mark.asyncio
+async def test_append_dialogue_turn(mcp_manager):
+    session_id = await mcp_manager.create_session()
+    await mcp_manager.append_dialogue_turn(
+        session_id,
+        {"user": "查库存", "intent": "stock_query", "summary": "共 8 条", "ok": True},
+    )
+    ctx = await mcp_manager.get_context(session_id)
+    assert len(ctx["dialogue"]) == 1
+    assert ctx["few_shot_loaded"] is False
+
+
+@pytest.mark.asyncio
 async def test_create_and_append(mcp_manager):
     session_id = await mcp_manager.create_session()
     assert session_id.startswith("sess_")

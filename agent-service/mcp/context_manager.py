@@ -16,6 +16,7 @@ import redis.asyncio as aioredis
 import yaml
 
 from core.config import Settings, get_settings
+from core.few_shot import load_few_shot_config
 
 logger = logging.getLogger(__name__)
 
@@ -31,7 +32,7 @@ class MCPContextManager:
         self._settings = settings or get_settings()
         self._redis: aioredis.Redis | None = None
         self._rules = self._load_yaml(MCP_DIR / "rules.yaml")
-        self._few_shot = self._load_yaml(MCP_DIR / "few_shot.yaml")
+        self._few_shot = load_few_shot_config()
 
     @staticmethod
     def _load_yaml(path: Path) -> dict[str, Any]:
@@ -74,6 +75,43 @@ class MCPContextManager:
     def _session_key(self, session_id: str) -> str:
         return f"mcp:session:{session_id}"
 
+    def _empty_context(self) -> dict[str, Any]:
+        """新会话默认上下文结构。"""
+        return {
+            "steps": [],
+            "dialogue": [],
+            "few_shot_loaded": False,
+        }
+
+    def _normalize_context(self, ctx: dict[str, Any] | None) -> dict[str, Any]:
+        """兼容旧会话结构，补齐 dialogue / few_shot_loaded。"""
+        base = self._empty_context()
+        if not ctx:
+            return base
+        base["steps"] = ctx.get("steps") or []
+        base["dialogue"] = ctx.get("dialogue") or []
+        base["few_shot_loaded"] = bool(ctx.get("few_shot_loaded", False))
+        return base
+
+    async def _save_context(self, session_id: str, ctx: dict[str, Any]) -> None:
+        """写入完整会话上下文。"""
+        assert self._redis is not None
+        key = self._session_key(session_id)
+        await self._redis.setex(
+            key,
+            self._settings.mcp.session_ttl,
+            json.dumps(ctx, ensure_ascii=False),
+        )
+
+    async def _load_context(self, session_id: str) -> dict[str, Any]:
+        """读取并规范化会话上下文。"""
+        if self._redis is None:
+            return self._empty_context()
+        raw = await self._redis.get(self._session_key(session_id))
+        if not raw:
+            return self._empty_context()
+        return self._normalize_context(json.loads(raw))
+
     async def create_session(self) -> str:
         """
         创建新 MCP 会话并返回 session_id。
@@ -98,11 +136,55 @@ class MCPContextManager:
             raise RuntimeError("MCP Redis 未连接")
         key = self._session_key(session_id)
         if not await self._redis.exists(key):
-            await self._redis.setex(
-                key,
-                self._settings.mcp.session_ttl,
-                json.dumps({"steps": []}, ensure_ascii=False),
-            )
+            await self._save_context(session_id, self._empty_context())
+
+    async def mark_few_shot_loaded(self, session_id: str) -> None:
+        """
+        标记本会话已注入 Few-shot，后续意图识别不再全量传输案例。
+        """
+        await self.ensure_session(session_id)
+        ctx = await self._load_context(session_id)
+        ctx["few_shot_loaded"] = True
+        await self._save_context(session_id, ctx)
+
+    async def is_few_shot_loaded(self, session_id: str) -> bool:
+        """查询会话是否已加载 Few-shot。"""
+        if not await self.session_exists(session_id):
+            return False
+        ctx = await self._load_context(session_id)
+        return bool(ctx.get("few_shot_loaded"))
+
+    async def append_dialogue_turn(
+        self,
+        session_id: str,
+        turn: dict[str, Any],
+    ) -> None:
+        """
+        追加一轮对话摘要（用户问题 + 意图 + 结果摘要，非全量数据）。
+
+        @param session_id 会话 ID
+        @param turn 轮次字典：user, intent, summary, ok 等
+        """
+        await self.ensure_session(session_id)
+        ctx = await self._load_context(session_id)
+        ctx.setdefault("dialogue", []).append(turn)
+        await self._save_context(session_id, ctx)
+
+    async def get_dialogue_history(
+        self,
+        session_id: str,
+        *,
+        limit: int = 5,
+    ) -> list[dict[str, Any]]:
+        """
+        读取最近 N 轮对话摘要。
+
+        @param session_id 会话 ID
+        @param limit 最多返回条数
+        """
+        ctx = await self._load_context(session_id)
+        dialogue = ctx.get("dialogue") or []
+        return dialogue[-limit:] if limit > 0 else list(dialogue)
 
     async def append_result(
         self,
@@ -119,14 +201,9 @@ class MCPContextManager:
 
         for attempt in range(2):
             try:
-                raw = await self._redis.get(key)
-                ctx = json.loads(raw) if raw else {"steps": []}
-                ctx["steps"].append({"step": step, "result": payload})
-                await self._redis.setex(
-                    key,
-                    self._settings.mcp.session_ttl,
-                    json.dumps(ctx, ensure_ascii=False),
-                )
+                ctx = await self._load_context(session_id)
+                ctx.setdefault("steps", []).append({"step": step, "result": payload})
+                await self._save_context(session_id, ctx)
                 return
             except Exception:
                 if attempt == 1:
@@ -136,11 +213,11 @@ class MCPContextManager:
     async def get_context(self, session_id: str) -> dict[str, Any]:
         """读取会话完整上下文。"""
         if self._redis is None:
-            return {"steps": []}
+            return self._empty_context()
         raw = await self._redis.get(self._session_key(session_id))
         if not raw:
-            return {"steps": []}
-        return json.loads(raw)
+            return self._empty_context()
+        return self._normalize_context(json.loads(raw))
 
 
 _mcp: MCPContextManager | None = None
