@@ -165,24 +165,23 @@ skills:
   - skill_id: skill_dept_consumption
     type: skill
     name: 部门消耗排行
-    short_description: 统计某部门消耗排行
-    status: placeholder
-    note: 业务聚合逻辑待指导书
+    short_description: 统计各部门领用消耗排行
+    status: active
 
   - skill_id: skill_inventory_health
     type: skill
     name: 库存健康分析
     short_description: 分析库存预警与积压
-    status: placeholder
+    status: active
 
   - skill_id: skill_supplier_compare
     type: skill
     name: 供应商对比
     short_description: 对比各供应商供货情况
-    status: placeholder
+    status: active
 
   - skill_id: skill_monthly_summary
     type: skill
     name: 月度出入库汇总
     short_description: 按月汇总出入库
-    status: placeholder
+    status: active

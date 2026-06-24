@@ -48,3 +48,23 @@ def list_ft_intents() -> list[dict[str, Any]]:
                 }
             )
     return result
+
+
+def list_skill_intents() -> list[dict[str, Any]]:
+    """
+    返回所有 Skill 类意图（供 LLM prompt 使用）。
+
+    @returns 意图描述列表
+    """
+    mapping = get_intent_mapping()
+    result = []
+    for name, cfg in mapping.items():
+        if cfg.get("type") == "skill":
+            result.append(
+                {
+                    "intent": name,
+                    "description": cfg.get("description", ""),
+                    "params": cfg.get("params", []),
+                }
+            )
+    return result

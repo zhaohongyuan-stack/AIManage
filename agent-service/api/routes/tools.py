@@ -100,9 +100,9 @@ async def invoke_ft(
 
 
 @router.post("/{skill_id}")
-async def invoke_skill(skill_id: str, body: SkillInvokeRequest) -> AgentResponse:
+async def invoke_skill(skill_id: str, body: SkillInvokeRequest, request: Request) -> AgentResponse:
     """
-    调用 Skill（当前为占位，待指导书）。
+    调用 Skill 多步编排。
     """
     registry = get_tool_registry()
     tool = registry.get(skill_id)
@@ -113,4 +113,13 @@ async def invoke_skill(skill_id: str, body: SkillInvokeRequest) -> AgentResponse
     if skill is None:
         return AgentResponse.failure(msg=f"Skill 未注册: {skill_id}", code=404)
 
-    return await skill.execute(body.session_id, body.params)
+    mcp = request.app.state.mcp
+    trace_id = getattr(request.state, "trace_id", None)
+    result = await skill.execute(
+        body.session_id,
+        body.params,
+        mcp=mcp,
+        trace_id=trace_id,
+    )
+    await append_ft_result_to_mcp(mcp, body.session_id, skill_id, result)
+    return result

@@ -10,11 +10,13 @@ import logging
 from dataclasses import dataclass, field
 from typing import Any
 
+from core.ft_errors import friendly_chat_failure_message
 from core.intent_mapping import get_intent_mapping
 from core.intent_recognizer import IntentRecognizer, IntentResult
 from core.response import AgentData, AgentResponse, TableData
 from tools.ft.executor import execute_ft
 from tools.ft.mcp_hook import append_ft_result_to_mcp
+from tools.skills.base import SKILL_REGISTRY
 
 logger = logging.getLogger(__name__)
 
@@ -81,11 +83,91 @@ class StateMachineEngine:
             )
         ]
 
-    def _skill_placeholder_message(self, intent: IntentResult) -> str:
-        """Skill 占位提示文案。"""
-        cfg = get_intent_mapping().get(intent.intent, {})
-        name = cfg.get("description") or intent.intent
-        return f"「{name}」属于 Skill 分析类能力，业务口径待指导书，请暂用 FT 接口查询基础数据"
+    def _resolve_skill_params(self, intent: IntentResult, cfg: dict[str, Any]) -> dict[str, Any]:
+        """
+        从意图实体中提取 Skill 允许的参数。
+
+        @param intent 意图识别结果
+        @param cfg intents.yaml 中该意图配置
+        @returns 过滤后的参数字典
+        """
+        allowed = set(cfg.get("params") or [])
+        if not allowed:
+            return dict(intent.entities)
+        return {k: v for k, v in intent.entities.items() if k in allowed}
+
+    async def _run_skill(
+        self,
+        intent: IntentResult,
+        cfg: dict[str, Any],
+        *,
+        session_id: str | None,
+        mcp=None,
+        trace_id: str | None = None,
+        user_input: str = "",
+    ) -> AgentResponse:
+        """
+        调度 Skill 执行并写入 MCP。
+
+        @param intent 意图识别结果
+        @param cfg 意图配置
+        """
+        skill_id = cfg.get("skill_id")
+        if not skill_id:
+            return AgentResponse.failure(msg="Skill 配置缺少 skill_id", code=50003)
+
+        skill = SKILL_REGISTRY.get(skill_id)
+        if skill is None:
+            return AgentResponse.failure(msg=f"Skill 未注册: {skill_id}", code=404)
+
+        params = self._resolve_skill_params(intent, cfg)
+        if not session_id:
+            return AgentResponse.failure(msg="Skill 执行需要 MCP 会话 sessionId", code=40003)
+
+        try:
+            result = await skill.execute(
+                session_id,
+                params,
+                mcp=mcp,
+                trace_id=trace_id,
+            )
+        except Exception:
+            logger.exception("skill execute failed skill_id=%s", skill_id)
+            result = AgentResponse.failure(msg="Skill 执行异常，请稍后重试", code=50000)
+
+        if mcp is not None and session_id:
+            await append_ft_result_to_mcp(mcp, session_id, skill_id, result)
+
+        if result.code != 0:
+            if result.data is None:
+                result.data = AgentData()
+            raw = result.data.raw if isinstance(result.data.raw, dict) else {}
+            raw.update(
+                {
+                    "intent": intent.intent,
+                    "skill_id": skill_id,
+                    "session_id": session_id,
+                    "user_input": user_input,
+                }
+            )
+            result.data.raw = raw
+            return result
+
+        raw_out: dict[str, Any] = {
+            "intent": intent.intent,
+            "confidence": intent.confidence,
+            "skill_id": skill_id,
+            "user_input": user_input,
+            "session_id": session_id,
+        }
+        if result.data and result.data.raw is not None:
+            raw_out["skill_raw"] = result.data.raw
+
+        return AgentResponse.success(
+            summary=result.data.summary if result.data else "",
+            table=result.data.table if result.data and isinstance(result.data.table, TableData) else TableData(),
+            raw=raw_out,
+        )
 
     async def run(
         self,
@@ -114,12 +196,13 @@ class StateMachineEngine:
 
         cfg = get_intent_mapping().get(intent.intent, {})
         if cfg.get("type") == "skill":
-            return AgentResponse(
-                code=501,
-                msg=self._skill_placeholder_message(intent),
-                data=AgentData(raw={"session_id": session_id, "intent": intent.intent})
-                if session_id
-                else None,
+            return await self._run_skill(
+                intent,
+                cfg,
+                session_id=session_id,
+                mcp=mcp,
+                trace_id=trace_id,
+                user_input=user_input,
             )
 
         tasks = self.build_task_list(intent)
@@ -130,7 +213,15 @@ class StateMachineEngine:
         executed: list[dict[str, Any]] = []
 
         for task in tasks:
-            result = await execute_ft(task.tool_id, task.params, trace_id=trace_id)
+            try:
+                result = await execute_ft(task.tool_id, task.params, trace_id=trace_id)
+            except Exception:
+                logger.exception(
+                    "state_machine execute_ft unexpected error tool=%s",
+                    task.tool_id,
+                )
+                result = AgentResponse.failure(msg="服务内部错误，请稍后重试", code=50000)
+
             task.status = "done" if result.code == 0 else "failed"
             executed.append(
                 {
@@ -138,6 +229,8 @@ class StateMachineEngine:
                     "tool_id": task.tool_id,
                     "params": task.params,
                     "status": task.status,
+                    "error_code": result.code if result.code != 0 else None,
+                    "error_msg": result.msg if result.code != 0 else None,
                 }
             )
 
@@ -145,13 +238,25 @@ class StateMachineEngine:
                 await append_ft_result_to_mcp(mcp, session_id, task.tool_id, result)
 
             if result.code != 0:
-                raw = {"intent": intent.intent, "confidence": intent.confidence, "tasks": executed}
+                friendly_msg = friendly_chat_failure_message(
+                    task.tool_id,
+                    result,
+                    intent=intent.intent,
+                )
+                raw: dict[str, Any] = {
+                    "intent": intent.intent,
+                    "confidence": intent.confidence,
+                    "tasks": executed,
+                    "failed_tool_id": task.tool_id,
+                    "error_code": result.code,
+                    "error_detail": result.msg,
+                }
                 if session_id:
                     raw["session_id"] = session_id
                 return AgentResponse(
                     code=result.code,
-                    msg=result.msg,
-                    data=AgentData(summary=result.msg or "", raw=raw),
+                    msg=friendly_msg,
+                    data=AgentData(summary=friendly_msg, raw=raw),
                 )
 
             last_response = result

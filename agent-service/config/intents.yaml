@@ -77,26 +77,26 @@ intents:
   dept_consumption_query:
     type: skill
     skill_id: skill_dept_consumption
-    description: 部门消耗分析（待指导书）
-    status: placeholder
+    description: 各部门领用消耗排行（已出库领用单汇总）
+    params: [topN, deptIds, startTime, endTime, days, status]
 
   inventory_health_query:
     type: skill
     skill_id: skill_inventory_health
-    description: 库存健康分析（待指导书）
-    status: placeholder
+    description: 库存健康分析（预警/积压/正常分类汇总）
+    params: []
 
   supplier_compare_query:
     type: skill
     skill_id: skill_supplier_compare
-    description: 供应商对比（待指导书）
-    status: placeholder
+    description: 供应商供货对比（按已入库采购金额排行）
+    params: [topN, supplierNames, purchaseStatus]
 
   monthly_summary_query:
     type: skill
     skill_id: skill_monthly_summary
-    description: 月度出入库汇总（待指导书）
-    status: placeholder
+    description: 最近半年月度出入库汇总
+    params: [months, startTime, endTime, includeCategoryDetail]
 
   unknown:
     type: unknown

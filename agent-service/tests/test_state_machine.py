@@ -1,6 +1,6 @@
 """状态机单元测试。"""
 
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
@@ -43,12 +43,31 @@ async def test_run_unknown_intent():
 
 
 @pytest.mark.asyncio
-async def test_run_skill_placeholder():
+async def test_run_skill_inventory_health():
     engine = StateMachineEngine(
-        recognizer=MockRecognizer(IntentResult(intent="dept_consumption_query", confidence=0.8))
+        recognizer=MockRecognizer(
+            IntentResult(intent="inventory_health_query", confidence=0.9)
+        )
     )
-    resp = await engine.run("客房部6月消耗", session_id="sess_x")
-    assert resp.code == 501
+    mock_skill_response = AgentResponse.success(
+        summary="库存健康分析：共 3 个商品",
+        raw={"stats": {"total": 3}},
+    )
+    mcp = MagicMock()
+    mcp.append_result = AsyncMock()
+
+    with patch(
+        "core.state_machine.SKILL_REGISTRY",
+        {"skill_inventory_health": MagicMock()},
+    ):
+        skill_mock = SKILL_REGISTRY["skill_inventory_health"]
+        skill_mock.execute = AsyncMock(return_value=mock_skill_response)
+        resp = await engine.run("库存健康吗", session_id="sess_skill", mcp=mcp)
+
+    assert resp.code == 0
+    assert "库存健康" in resp.data.summary
+    skill_mock.execute.assert_awaited_once()
+    mcp.append_result.assert_awaited()
 
 
 @pytest.mark.asyncio
@@ -75,3 +94,29 @@ async def test_run_executes_ft_and_returns():
         {"pageNum": 1, "pageSize": 5},
         trace_id=None,
     )
+
+
+@pytest.mark.asyncio
+async def test_run_ft_failure_writes_mcp_and_friendly_msg():
+    recognizer = MockRecognizer(
+        IntentResult(intent="product_query", confidence=0.9, entities={})
+    )
+    engine = StateMachineEngine(recognizer=recognizer)
+    fail_response = AgentResponse.failure(msg="查询超时，请稍后重试", code=504)
+
+    mcp = MagicMock()
+    mcp.session_exists = AsyncMock(return_value=True)
+    mcp.append_result = AsyncMock()
+
+    with patch("core.state_machine.execute_ft", new_callable=AsyncMock) as mock_exec:
+        mock_exec.return_value = fail_response
+        resp = await engine.run("查商品", session_id="sess_fail", mcp=mcp)
+
+    assert resp.code == 504
+    assert "商品" in resp.msg
+    assert "超时" in resp.msg
+    assert resp.data.raw["failed_tool_id"] == "ft_query_product"
+    mcp.append_result.assert_awaited_once()
+    payload = mcp.append_result.await_args.args[2]
+    assert payload["ok"] is False
+
