@@ -10,7 +10,7 @@ from typing import Any
 
 from core.config import get_settings
 from core.response import AgentResponse, TableData
-from tools.skills.base import BaseSkill
+from tools.skills.skill_base import BaseSkill
 from tools.skills.ft_helpers import (
     default_time_range_days,
     extract_list_from_ft_response,

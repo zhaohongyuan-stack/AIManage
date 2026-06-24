@@ -54,14 +54,16 @@ async def test_run_skill_inventory_health():
         raw={"stats": {"total": 3}},
     )
     mcp = MagicMock()
+    mcp.session_exists = AsyncMock(return_value=True)
     mcp.append_result = AsyncMock()
+    skill_mock = MagicMock()
+    skill_mock.execute = AsyncMock(return_value=mock_skill_response)
 
-    with patch(
+    with patch.dict(
         "core.state_machine.SKILL_REGISTRY",
-        {"skill_inventory_health": MagicMock()},
+        {"skill_inventory_health": skill_mock},
+        clear=False,
     ):
-        skill_mock = SKILL_REGISTRY["skill_inventory_health"]
-        skill_mock.execute = AsyncMock(return_value=mock_skill_response)
         resp = await engine.run("库存健康吗", session_id="sess_skill", mcp=mcp)
 
     assert resp.code == 0

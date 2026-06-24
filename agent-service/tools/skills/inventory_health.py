@@ -9,7 +9,7 @@ from __future__ import annotations
 from typing import Any
 
 from core.response import AgentResponse, TableData
-from tools.skills.base import BaseSkill
+from tools.skills.skill_base import BaseSkill
 from tools.skills.ft_helpers import (
     fetch_paginated_list,
     product_match_key,

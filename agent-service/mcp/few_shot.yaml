@@ -1,2 +1,81 @@
-# Few-shot 示例（触发时按需加载，Phase 2+ 使用）
-examples: []
+# Few-shot 示例（触发时按需加载）
+# 正例：引导模型正确识别意图
+# 反例：防止模型犯常见错误
+
+examples:
+  - type: intent_positive
+    description: "意图识别正例——正确匹配"
+    cases:
+      - user: "洗发水还有多少"
+        correct: { intent: "stock_query", confidence: 0.95, params: { productName: "洗发水" } }
+
+      - user: "查一下库存"
+        correct: { intent: "stock_query", confidence: 0.9, params: {} }
+
+      - user: "哪些东西快用完了"
+        correct: { intent: "inventory_warning_query", confidence: 0.9, params: {} }
+
+      - user: "帮我分析库存预警情况"
+        correct: { intent: "inventory_health_query", confidence: 0.95, params: {} }
+
+      - user: "采购单到哪了"
+        correct: { intent: "purchase_query", confidence: 0.9, params: {} }
+
+      - user: "查一下采购单 CG-20260617-001"
+        correct: { intent: "purchase_query", confidence: 0.95, params: { purchaseNo: "CG-20260617-001" } }
+
+      - user: "最近半年出入库情况"
+        correct: { intent: "monthly_summary_query", confidence: 0.9, params: { days: 180 } }
+
+      - user: "客房部6月消耗了多少"
+        correct: { intent: "dept_consumption_query", confidence: 0.95, params: { deptName: "客房部", startTime: "2026-06-01", endTime: "2026-06-30" } }
+
+      - user: "哪个部门领用最多"
+        correct: { intent: "dept_consumption_query", confidence: 0.85, params: { topN: 10 } }
+
+      - user: "哪个供应商供货最多"
+        correct: { intent: "supplier_compare_query", confidence: 0.9, params: { topN: 10 } }
+
+      - user: "这个月入库了多少"
+        correct: { intent: "inbound_query", confidence: 0.9, params: {} }
+
+      - user: "我们有哪些供应商"
+        correct: { intent: "supplier_query", confidence: 0.9, params: {} }
+
+      - user: "查一下商品信息"
+        correct: { intent: "product_query", confidence: 0.9, params: {} }
+
+      - user: "看看公司有哪些部门"
+        correct: { intent: "department_query", confidence: 0.9, params: {} }
+
+  - type: intent_negative
+    description: "意图识别反例——容易搞错的边界"
+    cases:
+      - user: "采购单还有多少"
+        wrong: "stock_query"
+        correct: "purchase_query"
+        reason: "用户说的是「采购单」，不是库存，应选 purchase_query"
+
+      - user: "入库单明细"
+        wrong: "inbound_query"
+        correct: "inbound_detail_query"
+        reason: "用户明确要「明细」，应选 detail 类意图"
+
+      - user: "帮我分析一下库存"
+        wrong: "stock_query"
+        correct: "inventory_health_query"
+        reason: "用户说「分析」，这不是简单查询，应选 inventory_health_query"
+
+      - user: "对比一下各部门"
+        wrong: "department_query"
+        correct: "dept_consumption_query"
+        reason: "用户说的是「对比」各部门消耗，不是查部门列表"
+
+  - type: output_format
+    description: "输出格式示例"
+    cases:
+      - scenario: "正常返回数据"
+        output: { intent: "stock_query", confidence: 0.95, params: { productName: "洗发水", pageNum: 1, pageSize: 10 } }
+
+      - scenario: "无法识别"
+        output: { intent: "unknown", confidence: 0.0, params: {} }

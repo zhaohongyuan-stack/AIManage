@@ -16,7 +16,7 @@ from core.intent_recognizer import IntentRecognizer, IntentResult
 from core.response import AgentData, AgentResponse, TableData
 from tools.ft.executor import execute_ft
 from tools.ft.mcp_hook import append_ft_result_to_mcp
-from tools.skills.base import SKILL_REGISTRY
+from tools.skills.registry import SKILL_REGISTRY
 
 logger = logging.getLogger(__name__)
 
@@ -278,8 +278,49 @@ class StateMachineEngine:
         elif data.raw is not None:
             raw_out["ft_raw"] = data.raw
 
+        # 第 4 步：校验最终输出（防止编造 / 低置信度误识别）
+        validation = self._validate_output(intent, last_response)
+        if not validation["passed"]:
+            logger.warning(
+                "output validation failed intent=%s reason=%s",
+                intent.intent, validation["reason"],
+            )
+            raw_out["validation"] = validation
+            return AgentResponse(
+                code=50003,
+                msg=validation["message"],
+                data=AgentData(raw=raw_out),
+            )
+
         return AgentResponse.success(
             summary=data.summary,
             table=data.table if isinstance(data.table, TableData) else TableData(),
             raw=raw_out,
         )
+
+    def _validate_output(self, intent: IntentResult, response: AgentResponse) -> dict:
+        """
+        校验 FT 执行结果是否可信。
+
+        只检查 FT 返回的真实数据 + intent 置信度，不修改数据。
+        """
+        # 1. 置信度过低 → 不可靠
+        if intent.confidence < 0.3:
+            return {
+                "passed": False,
+                "reason": "low_confidence",
+                "message": "我没太理解你的意思，请换一种说法，或直接查：库存/采购/入库/领用/供应商/商品/部门",
+            }
+
+        # 2. 空数据但摘要没写"未查询到"或"无"或"共 0 条" → 表述不准确
+        if response.data and response.data.table and not response.data.table.rows:
+            summary_ok = any(kw in response.data.summary for kw in ["未查询到", "无", "共 0"])
+            if not summary_ok:
+                return {
+                    "passed": False,
+                    "reason": "empty_data_missing_prompt",
+                    "message": "查询结果为空，请调整筛选条件后重试",
+                }
+
+        # 3. 通过
+        return {"passed": True}

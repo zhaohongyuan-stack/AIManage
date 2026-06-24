@@ -13,7 +13,7 @@ from core.response import AgentResponse
 from core.tool_registry import get_tool_registry
 from tools.ft.executor import execute_ft, list_implemented_ft_ids
 from tools.ft.mcp_hook import append_ft_result_to_mcp
-from tools.skills.base import SKILL_REGISTRY
+from tools.skills.registry import SKILL_REGISTRY
 
 router = APIRouter(prefix="/api/tools", tags=["tools"])
 

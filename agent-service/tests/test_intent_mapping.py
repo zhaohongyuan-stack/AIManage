@@ -13,3 +13,11 @@ def test_list_ft_intents_has_stock_query():
     names = {item["intent"] for item in list_ft_intents()}
     assert "stock_query" in names
     assert "purchase_query" in names
+
+
+def test_list_skill_intents():
+    from core.intent_mapping import list_skill_intents
+
+    names = {item["intent"] for item in list_skill_intents()}
+    assert "inventory_health_query" in names
+    assert len(list_skill_intents()) == 4
