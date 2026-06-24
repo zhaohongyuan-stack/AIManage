@@ -1,0 +1,103 @@
+# 意图 → 工具映射（状态机任务清单生成依据）
+# type: ft = 单步 Function Tool；skill = 多步编排（待指导书）
+
+intents:
+  stock_query:
+    type: ft
+    tool_id: ft_query_inventory_list
+    description: 查询库存列表，可按商品名或分类筛选
+    params: [pageNum, pageSize, productName, category]
+
+  inventory_warning_query:
+    type: ft
+    tool_id: ft_query_inventory_warning
+    description: 查询库存低于预警阈值的商品
+    params: [pageNum, pageSize]
+
+  inventory_record_query:
+    type: ft
+    tool_id: ft_query_inventory_record
+    description: 查询库存变动流水
+    params: [pageNum, pageSize, productId, changeType, startTime, endTime]
+
+  purchase_query:
+    type: ft
+    tool_id: ft_query_purchase_list
+    description: 查询采购单列表
+    params: [pageNum, pageSize, status, purchaseNo]
+
+  purchase_detail_query:
+    type: ft
+    tool_id: ft_query_purchase_detail
+    description: 查询指定采购单明细，需 purchaseId
+    params: [purchaseId]
+
+  inbound_query:
+    type: ft
+    tool_id: ft_query_inbound_list
+    description: 查询入库单列表
+    params: [pageNum, pageSize, inboundType, status, purchaseNo]
+
+  inbound_detail_query:
+    type: ft
+    tool_id: ft_query_inbound_detail
+    description: 查询指定入库单明细，需 inboundId
+    params: [inboundId]
+
+  receive_query:
+    type: ft
+    tool_id: ft_query_receive_list
+    description: 查询领用单列表
+    params: [pageNum, pageSize, status, deptId, applyUserId, startTime, endTime]
+
+  receive_detail_query:
+    type: ft
+    tool_id: ft_query_receive_detail
+    description: 查询指定领用单明细，需 receiveId
+    params: [receiveId]
+
+  product_query:
+    type: ft
+    tool_id: ft_query_product
+    description: 查询商品主数据列表
+    params: [pageNum, pageSize, productName, category]
+
+  supplier_query:
+    type: ft
+    tool_id: ft_query_supplier
+    description: 查询供应商列表
+    params: [pageNum, pageSize, supplierName]
+
+  department_query:
+    type: ft
+    tool_id: ft_query_department
+    description: 查询部门树
+    params: []
+
+  dept_consumption_query:
+    type: skill
+    skill_id: skill_dept_consumption
+    description: 部门消耗分析（待指导书）
+    status: placeholder
+
+  inventory_health_query:
+    type: skill
+    skill_id: skill_inventory_health
+    description: 库存健康分析（待指导书）
+    status: placeholder
+
+  supplier_compare_query:
+    type: skill
+    skill_id: skill_supplier_compare
+    description: 供应商对比（待指导书）
+    status: placeholder
+
+  monthly_summary_query:
+    type: skill
+    skill_id: skill_monthly_summary
+    description: 月度出入库汇总（待指导书）
+    status: placeholder
+
+  unknown:
+    type: unknown
+    description: 无法识别的意图

@@ -2,7 +2,7 @@
 配置加载模块。
 
 从 config/config.yaml 加载默认配置，按 APP_ENV 叠加 dev/prod 覆盖，
-并支持环境变量覆盖（FR_API_BASE_URL、REDIS_URL、ZHIPUAI_API_KEY 等）。
+并支持环境变量覆盖（FR_API_BASE_URL、REDIS_URL、DEEPSEEK_API_KEY、ZHIPUAI_API_KEY 等）。
 """
 
 from __future__ import annotations
@@ -167,6 +167,11 @@ def apply_env_overrides(data: dict[str, Any]) -> dict[str, Any]:
         fr["base_url"] = base_url
     if redis_url := os.getenv("REDIS_URL"):
         mcp["redis_url"] = redis_url
+    if api_key := os.getenv("DEEPSEEK_API_KEY"):
+        model["api_key"] = api_key
+        model.setdefault("provider", "deepseek")
+    if api_base := os.getenv("DEEPSEEK_API_BASE"):
+        model["api_base"] = api_base
     if api_key := os.getenv("ZHIPUAI_API_KEY"):
         model["api_key"] = api_key
     if operator_id := os.getenv("FR_OPERATOR_USER_ID"):

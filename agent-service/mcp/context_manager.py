@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import logging
+import uuid
 from pathlib import Path
 from typing import Any
 
@@ -72,6 +73,22 @@ class MCPContextManager:
 
     def _session_key(self, session_id: str) -> str:
         return f"mcp:session:{session_id}"
+
+    async def create_session(self) -> str:
+        """
+        创建新 MCP 会话并返回 session_id。
+
+        @returns 会话 ID，格式 sess_{16位hex}
+        """
+        session_id = f"sess_{uuid.uuid4().hex[:16]}"
+        await self.ensure_session(session_id)
+        return session_id
+
+    async def session_exists(self, session_id: str) -> bool:
+        """判断会话是否存在于 Redis。"""
+        if self._redis is None:
+            return False
+        return bool(await self._redis.exists(self._session_key(session_id)))
 
     async def ensure_session(self, session_id: str) -> None:
         """

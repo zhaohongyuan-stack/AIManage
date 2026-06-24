@@ -3,28 +3,12 @@
 # Fields marked user/global only are not overridden by ./reasonix.toml.
 # Secrets come from the environment via api_key_env; never put keys here.
 
-config_version = 3   # schema marker for diagnostics; old versions may ignore it
+config_version = 3
 default_model = "deepseek/deepseek-v4-flash"
 # language      = "zh"   # ui/model language; empty = auto-detect from $LANG / $REASONIX_LANG
 
 [agent]
-# system_prompt = """..."""   # omit to use the built-in prompt for this version
-# system_prompt_file = "prompts/system.md"   # overrides system_prompt when set
-temperature       = 0.0
-# reasoning_language = "zh"   # visible reasoning language: auto|zh|en
-# auto_plan_classifier = "deepseek-flash"   # optional; only used for borderline tasks
-soft_compact_ratio  = 0.5   # notice only; keeps cache-first prefix intact
-compact_ratio       = 0.8   # try compacting when prompt reaches this fraction
-compact_force_ratio = 0.9   # force compacting at this high-water mark
-# keep                = ["errors"]   # compaction keep policy: errors, user_marked
-# recent_keep         = 2   # minimum recent messages kept verbatim
-cold_resume_prune   = true   # elide stale tool results when reopening a session past the provider cache window
-# planner_model = "deepseek-pro"   # optional: enable two-model collaboration
-# subagent_model = "deepseek-pro"   # optional default for runAs=subagent skills
-# subagent_models = { review = "deepseek-pro", security_review = "deepseek-pro" }   # per-skill overrides
-# subagent_effort = "high"   # optional default effort for subagents
-# subagent_efforts = { review = "max", task = "high" }   # per-tool/skill effort overrides
-# output_style = "explanatory"   # explanatory | learning | concise | custom; empty = default
+cold_resume_prune = true
 
 [[providers]]
 name        = "deepseek-flash"
@@ -32,9 +16,9 @@ kind        = "openai"
 base_url    = "https://api.deepseek.com"
 model       = "deepseek-v4-flash"
 api_key_env = "DEEPSEEK_API_KEY"
-balance_url = "https://api.deepseek.com/user/balance"   # optional; wallet-balance endpoint shown in the status bar
-context_window = 1000000   # tokens; compaction triggers near this limit
-price       = { cache_hit = 0.02, input = 1, output = 2, currency = "¥" }   # provider-wide fallback, per 1M tokens
+balance_url = "https://api.deepseek.com/user/balance"
+context_window = 1000000
+price       = { cache_hit = 0.02, input = 1, output = 2, currency = "¥" }
 
 [[providers]]
 name        = "deepseek-pro"
@@ -42,9 +26,9 @@ kind        = "openai"
 base_url    = "https://api.deepseek.com"
 model       = "deepseek-v4-pro"
 api_key_env = "DEEPSEEK_API_KEY"
-balance_url = "https://api.deepseek.com/user/balance"   # optional; wallet-balance endpoint shown in the status bar
-context_window = 1000000   # tokens; compaction triggers near this limit
-price       = { cache_hit = 0.025, input = 3, output = 6, currency = "¥" }   # provider-wide fallback, per 1M tokens
+balance_url = "https://api.deepseek.com/user/balance"
+context_window = 1000000
+price       = { cache_hit = 0.025, input = 3, output = 6, currency = "¥" }
 
 [[providers]]
 name        = "deepseek"
@@ -53,17 +37,15 @@ base_url    = "https://api.deepseek.com"
 models      = ["deepseek-v4-flash", "deepseek-v4-pro"]
 default     = "deepseek-v4-flash"
 api_key_env = "DEEPSEEK_API_KEY"
-balance_url = "https://api.deepseek.com/user/balance"   # optional; wallet-balance endpoint shown in the status bar
-context_window = 1000000   # tokens; compaction triggers near this limit
-price       = { cache_hit = 0.02, input = 1, output = 2, currency = "¥" }   # provider-wide fallback, per 1M tokens
-prices      = { "deepseek-v4-flash" = { cache_hit = 0.02, input = 1, output = 2, currency = "¥" }, "deepseek-v4-pro" = { cache_hit = 0.025, input = 3, output = 6, currency = "¥" } }   # per-model prices, per 1M tokens
-
+balance_url = "https://api.deepseek.com/user/balance"
+context_window = 1000000
+price       = { cache_hit = 0.02, input = 1, output = 2, currency = "¥" }
+prices      = { "deepseek-v4-flash" = { cache_hit = 0.02, input = 1, output = 2, currency = "¥" }, "deepseek-v4-pro" = { cache_hit = 0.025, input = 3, output = 6, currency = "¥" } }
 [tools]
-enabled = []   # empty = all built-in tools
-bash_timeout_seconds = 120   # foreground safety cap; set 0 for no tool-local cap
+bash_timeout_seconds = 120
 
 [tools.background_jobs]
-stalled_warning_seconds = 900   # warn once per background job after this many quiet seconds; 0 disables
+stalled_warning_seconds = 900
 
 [lsp]
 enabled = true   # language server tools; servers launch lazily when used
@@ -79,13 +61,8 @@ enabled = true   # language server tools; servers launch lazily when used
 # disabled_skills = ["review"]   # hide noisy or unwanted skills
 
 [permissions]
-# Per-call gating. mode = writer fallback when no rule matches: ask|allow|deny.
-# Readers always default to allow. Precedence: deny > ask > allow > fallback.
-# Rules are "Tool" or "Tool(specifier)"; e.g. Bash(go test:*), Edit(src/**).
-mode  = "ask"
-# deny = ["Bash(rm -rf*)", "Bash(git push*)"]   # hard-blocked in every mode
 allow = ["Bash(mkdir -p:*)", "Edit", "Bash(rm -rf .reasonix/autoresearch/20260622-mcp-doc-tighten)", "Bash(rm -rf .reasonix/autoresearch/20260622-mcp-v2plus && ls -lh AI查询方案文档/)", "Bash(rm -rf .reasonix/autoresearch/20260622-arch-redesign && ls -lh AI查询方案文档/)", "Bash(cd \"AI查询方案文档\" && grep -c \"三种工具\" \"统一工具体系与状态机执行架构.md\" && grep -c \"共存\" \"统一工具体系与状态机执行架构.md\" && grep -c \"状态机\" \"统一工具体系与状态机执行架构.md\" && grep -c \"意图识别\" \"统一工具体系与状态机执行架构.md\" && grep -c \"绝不\" \"统一工具体系与状态机执行架构.md\" && grep -c \"Demo\" \"统一工具体系与状态机执行架构.md\" && grep -c \"先看简介\" \"统一工具体系与状态机执行架构.md\")", "Bash(rm -rf .reasonix/autoresearch/20260622-arch-redesign)", "Bash(cd \"AI查询方案文档\" && echo \"=== 1. 决策依据句 ===\" && grep -c \"放弃自由ReAct\" \"统一工具体系与状态机执行架构.md\" && echo \"=== 2. Token对比 ===\" && grep -c \"Token\" \"统一工具体系与状态机执行架构.md\" && echo \"=== 3. 验收标准 ===\" && grep -c \"可量化标准\" \"统一工具体系与状态机执行架构.md\" && echo \"=== 4. 接口规范 ===\" && grep -c \"统一接口模板\" \"统一工具体系与状态机执行架构.md\" && echo \"=== 5. 通信规范 ===\" && grep -c \"组件通信规范\" \"统一工具体系与状态机执行架构.md\" && echo \"=== 6. 目录结构 ===\" && grep -c \"目录结构\" \"统一工具体系与状态机执行架构.md\" && echo \"=== 7. 配置管理 ===\" && grep -c \"config.yaml\" \"统一工具体系与状态机执行架构.md\" && echo \"=== 8. Docker ===\" && grep -c \"docker-compose\" \"统一工具体系与状态机执行架构.md\" && echo \"=== 9. 风险应对 ===\" && grep -c \"风险应对\" \"统一工具体系与状态机执行架构.md\" && echo \"=== 10. 回退机制 ===\" && grep -c \"回退机制\" \"统一工具体系与状态机执行架构.md\" && echo \"=== 文件大小 ===\" && ls -lh \"统一工具体系与状态机执行架构.md\" && echo \"=== 字数估算 ===\" && wc -c \"统一工具体系与状态机执行架构.md\")", "Bash(rm -rf .reasonix/autoresearch/20260623-doc-v3)", "Bash(rm -rf .reasonix/autoresearch/20260623-step2-accept)", "Bash(python -c \"\nimport os\nfor root, dirs, files in os.walk(r'D:\\project\\javaProjrct\\AIManage\\agent-service'):\n    # Skip noise\n    dirs[:] = [d for d in dirs if d not in ('__pycache__', '.pytest_cache', '.venv', '__pycache__') and not d.startswith('.')]\n    level = root.replace(r'D:\\project\\javaProjrct\\AIManage\\agent-service', '').count(os.sep)\n    indent = '  ' * level\n    print(f'{indent}{os.path.basename(root)}/')\n    subindent = '  ' * (level + 1)\n    for f in sorted(files):\n        if f.endswith('.pyc'):\n            continue\n        print(f'{subindent}{f}')\n\")", "Bash(python -c \"\nimport re\nfrom pathlib import Path\n\nbase = Path(r'D:\\project\\javaProjrct\\AIManage\\agent-service')\nexecutor = base / 'tools/ft/executor.py'\n\n# Parse the _FT_HANDLERS dict to see what's registered\ncontent = executor.read_text(encoding='utf-8')\nregistered = re.findall(r'(\\w+?)FTHandler\\.tool_id', content)\nprint(f'已注册的 FT: {len(registered)} 个')\nfor r in registered:\n    print(f'  - {r}')\nprint()\n\n# Check test count\ntest_dir = base / 'tests/test_ft'\ntest_files = list(test_dir.glob('test_*.py'))\nprint(f'测试文件数: {len(test_files)}')\n\n# Count test functions\ntotal = 0\nfor tf in test_files:\n    tc = tf.read_text(encoding='utf-8')\n    tests = re.findall(r'^async def test_\\w+|^def test_\\w+', tc, re.MULTILINE)\n    total += len(tests)\nprint(f'测试用例总数: {total}')\n\")", "Bash(python -c \"\nimport re\nfrom pathlib import Path\n\nbase = Path(r'D:\\project\\javaProjrct\\AIManage\\agent-service')\ntest_dir = base / 'tests/test_ft'\n\ntotal = 0\nfor tf in sorted(test_dir.glob('test_*.py')):\n    tc = tf.read_text(encoding='utf-8')\n    tests = re.findall(r'^async def test_\\w+|^def test_\\w+', tc, re.MULTILINE)\n    total += len(tests)\n    print(f'{tf.name}: {len(tests)} tests')\n\nprint(f'\\n总计: {total} tests')\n\n# Also check what's NOT yet implemented\nregistered = ['inventory_list', 'department_tree', 'product_list', 'purchase_list', 'purchase_detail', 'inbound_list', 'inbound_detail', 'receive_list', 'receive_detail']\nall_ft = ['inventory_list', 'inventory_warning', 'inventory_record', 'purchase_list', 'purchase_detail', 'inbound_list', 'inbound_detail', 'receive_list', 'receive_detail', 'product_list', 'supplier_list', 'department_tree']\nmissing = [f for f in all_ft if f not in registered]\nprint(f'\\n尚未实现的 FT: {missing}')\n\")", "Bash(python -c \"\nfrom pathlib import Path\nimport re\n\nbase = Path(r'D:\\project\\javaProjrct\\AIManage\\agent-service')\n\n# Check each FT file for base class inheritance\nfor ft_file in sorted((base / 'tools/ft').glob('*.py')):\n    if ft_file.name in ('__init__.py', 'base.py', 'executor.py', 'detail_utils.py'):\n        continue\n    content = ft_file.read_text(encoding='utf-8')\n    has_base = 'BaseFTHandler' in content\n    has_build_response = 'build_response' in content\n    registered = ft_file.stem in content.replace((base / 'tools/ft/executor.py').read_text(encoding='utf-8'), '')\n    \n    # Count issues\n    issues = []\n    if 'import pdb' in content:\n        issues.append('有调试代码')\n    if 'print(' in content:\n        issues.append('有 print')\n    print(f'{ft_file.stem}: base={has_base}, build_response={has_build_response}' + (f' ⚠️ {issues}' if issues else ''))\n\")", "Bash(python -c \"\nimport re\nfrom pathlib import Path\n\nbase = Path(r'D:\\project\\javaProjrct\\AIManage\\agent-service')\nexecutor = base / 'tools/ft/executor.py'\ncontent = executor.read_text(encoding='utf-8')\nregistered = re.findall(r'(\\w+?)FTHandler\\.tool_id', content)\nprint(f'已注册 FT: {len(registered)} 个')\nfor r in registered:\n    print(f'  ✅ {r}')\n\n# Check for any remaining not implemented\nft_files = [f.stem for f in (base / 'tools/ft').glob('*.py') if f.stem not in ('__init__', 'base', 'executor', 'detail_utils')]\nprint(f'\\n文件中实际存在的 FT: {len(ft_files)} 个')\n\n# Test count\ntest_dir = base / 'tests/test_ft'\ntotal = 0\nfor tf in sorted(test_dir.glob('test_*.py')):\n    tc = tf.read_text(encoding='utf-8')\n    tests = re.findall(r'^async def test_\\w+|^def test_\\w+', tc, re.MULTILINE)\n    total += len(tests)\n    ft_name = tf.stem.replace('test_', '')\n    print(f'  {tf.stem}: {len(tests)} 个测试')\n\nprint(f'\\n测试总数: {total}')\n\")", "Bash(python -c \"\nimport re\nfrom pathlib import Path\n\nbase = Path(r'D:\\project\\javaProjrct\\AIManage\\agent-service')\nexecutor = base / 'tools/ft/executor.py'\ncontent = executor.read_text(encoding='utf-8')\nregistered = re.findall(r'(\\w+?)FTHandler\\.tool_id', content)\nprint(f'已注册 FT: {len(registered)} 个')\nfor r in registered:\n    print(f'  - {r}')\n\ntest_dir = base / 'tests/test_ft'\ntotal = 0\nfor tf in sorted(test_dir.glob('test_*.py')):\n    tc = tf.read_text(encoding='utf-8')\n    tests = re.findall(r'^async def test_\\w+|^def test_\\w+', tc, re.MULTILINE)\n    total += len(tests)\n    print(f'  {tf.stem}: {len(tests)} tests')\nprint(f'\\n总测试数: {total}')\n\")"]
-# ask = ["Edit(src/**)"]   # force a prompt even if otherwise allowed
+
 
 [sandbox]
 # Confine tool blast radius. File-writers (write_file/edit_file/multi_edit/move_file)

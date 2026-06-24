@@ -10,7 +10,7 @@ from dotenv import load_dotenv
 from fastapi import FastAPI
 
 from api.middlewares.trace import TraceMiddleware
-from api.routes import health, tools
+from api.routes import chat, health, mcp, tools
 from core.config import get_settings
 from core.logging_config import setup_logging
 from mcp.context_manager import get_mcp_manager
@@ -44,6 +44,8 @@ def create_app() -> FastAPI:
     )
     app.add_middleware(TraceMiddleware)
     app.include_router(health.router)
+    app.include_router(chat.router)
+    app.include_router(mcp.router)
     app.include_router(tools.router)
     return app
 

@@ -12,6 +12,7 @@ from pydantic import BaseModel, Field
 from core.response import AgentResponse
 from core.tool_registry import get_tool_registry
 from tools.ft.executor import execute_ft, list_implemented_ft_ids
+from tools.ft.mcp_hook import append_ft_result_to_mcp
 from tools.skills.base import SKILL_REGISTRY
 
 router = APIRouter(prefix="/api/tools", tags=["tools"])
@@ -60,6 +61,7 @@ async def invoke_ft(
     startTime: str | None = Query(None, description="开始时间 ISO"),
     endTime: str | None = Query(None, description="结束时间 ISO"),
     inboundType: int | None = Query(None, description="入库类型"),
+    sessionId: str | None = Query(None, description="MCP 会话ID，传入则将 FT 结果写入会话"),
 ) -> AgentResponse:
     """
     调用 Function Tool（GET + Query，与 FrManage 参数对齐）。
@@ -92,7 +94,9 @@ async def invoke_ft(
     }
 
     trace_id = getattr(request.state, "trace_id", None)
-    return await execute_ft(ft_id, params, trace_id=trace_id)
+    response = await execute_ft(ft_id, params, trace_id=trace_id)
+    await append_ft_result_to_mcp(request.app.state.mcp, sessionId, ft_id, response)
+    return response
 
 
 @router.post("/{skill_id}")
